@@ -1,8 +1,13 @@
 (()=>{
-  const version='27b6c14a16228d1f'
+  const version='9319189ee5888c7d'
   const scope=new URL('./',document.currentScript.src).pathname
   const keyName='reader-unlocked-'+version
   const worker=navigator.serviceWorker
+  try {
+    for(const name of Object.keys(sessionStorage)){
+      if(name.startsWith('reader-unlocked-')&&name!==keyName&&name!==keyName+'-until')sessionStorage.removeItem(name)
+    }
+  } catch {}
   const saved=()=>{try{if(+sessionStorage.getItem(keyName+'-until')>Date.now())return sessionStorage.getItem(keyName)}catch{}}
   function clear(){
     try{sessionStorage.removeItem(keyName);sessionStorage.removeItem(keyName+'-until')}catch{}
@@ -48,11 +53,15 @@
     }
     let loading
     async function register(){
-      await worker.register(scope+'reader-sw.js?v='+version,{scope,updateViaCache:'none'})
+      const target=new URL(scope+'reader-sw.js?v='+version,location.origin).href
+      await worker.register(target,{scope,updateViaCache:'none'})
       await worker.ready
-      if(!worker.controller)await new Promise((ok,no)=>{
-        const alarm=setTimeout(()=>no(Error('timeout')),12000)
-        worker.addEventListener('controllerchange',()=>{clearTimeout(alarm);ok()},{once:true})
+      if(worker.controller?.scriptURL!==target)await new Promise((ok,no)=>{
+        const cleanup=()=>{clearTimeout(alarm);worker.removeEventListener('controllerchange',changed)}
+        const changed=()=>{if(worker.controller?.scriptURL===target){cleanup();ok()}}
+        const alarm=setTimeout(()=>{cleanup();no(Error('timeout'))},15000)
+        worker.addEventListener('controllerchange',changed)
+        changed()
       })
     }
     async function unlock(remembered){
@@ -65,10 +74,10 @@
         await loading
         let value=remembered
         if(!value){
-          const raw=input.value.replace(/[\s-]/g,'').toUpperCase()
+          const raw=input.value
           const data=new Uint8Array(await (await fetch(scope+'library.bin?v='+version,{cache:'no-store'})).arrayBuffer())
           const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(raw),'PBKDF2',false,['deriveBits'])
-          const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:data.slice(0,16)},material,256)
+          const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:1200000,salt:data.slice(0,16)},material,256)
           value=btoa(String.fromCharCode(...new Uint8Array(bits)))
         }
         const result=await open(value)

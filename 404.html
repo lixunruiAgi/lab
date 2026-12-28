@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>AI Knowledge Lab · 云端阅读</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSI+CiAgPHBhdGggZD0iTTIgMTIgMTkuNiAyMS42VjM4TDIgMjhaIiBmaWxsPSIjMTc0Q0NDIi8+CiAgPHBhdGggZD0iTTQwIDEyIDIyLjQgMjEuNlYzOEw0MCAyOFoiIGZpbGw9IiMzODdDRkYiLz4KICA8cGF0aCBkPSJtMyA4LjEgNi0zLjQgMTIgNi44IDEyLTYuOCA2IDMuNEwyMSAxOC4zWiIgZmlsbD0iIzMyNjdGNiIvPgogIDxwYXRoIGQ9Im0yMSAxLjEgNi40IDMuNkwyMSA4LjRsLTYuNC0zLjdaIiBmaWxsPSIjODNBREZGIi8+CiAgPHBhdGggZD0ibTcuNCAxOS45IDcuMiA0LjF2NS41bC03LjItNC4xWiIgZmlsbD0iIzk1QkNGRiIvPgo8L3N2Zz4K">
-<script>(async()=>{const top=location.pathname.split("/")[1];let prefix="/";if(top&&/^[a-zA-Z0-9_.-]+$/.test(top)){const test=await fetch("/"+top+"/library.bin",{method:"HEAD"});if(test.ok)prefix="/"+top+"/"}const tag=document.createElement("script");tag.src=prefix+"access.js?v=27b6c14a16228d1f";document.head.append(tag)})()</script>
+<script>(async()=>{const top=location.pathname.split("/")[1];let prefix="/";if(top&&/^[a-zA-Z0-9_.-]+$/.test(top)){const test=await fetch("/"+top+"/library.bin",{method:"HEAD"});if(test.ok)prefix="/"+top+"/"}const tag=document.createElement("script");tag.src=prefix+"access.js?v=9319189ee5888c7d";document.head.append(tag)})()</script>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#152849;--muted:#576c89;--line:#dce5f0;--blue:#295cdf;--paper:#fff;--bg:#f4f7fc;--glow:#e4eeff}
@@ -63,7 +63,7 @@ h1{font-size:1.45rem}p{margin-bottom:20px}
     <p>输入访问密码，阅读笔记与论文。</p>
     <label for="password">访问密码</label>
     <div class="field">
-      <input id="password" type="password" autocomplete="current-password" maxlength="72" placeholder="请输入访问密码" required>
+      <input id="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="72" placeholder="请输入访问密码，区分大小写" required>
       <button type="button" id="reveal" aria-controls="password">显示</button>
     </div>
     <div role="alert" id="alert"></div>
