@@ -1,4 +1,4 @@
-const version='c52e235fff446376'
+const version='e8a72b921249fcf0'
 const prefix=new URL(self.registration.scope).pathname
 const groups=new Map()
 async function chunk(entry){
@@ -110,6 +110,10 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url)
   if(u.origin!==self.location.origin||!u.pathname.startsWith(prefix))return
   const local=u.pathname.slice(prefix.length)
+  if(e.request.mode==='navigate'&&!local&&u.searchParams.has('reader-update')){
+    e.respondWith((async()=>{state=null;epoch++;groups.clear();return fetch(e.request,{cache:'no-store'})})())
+    return
+  }
   if(['access.js','reader-sw.js','library.bin','robots.txt'].includes(local)||/^pack-\d+\.bin$/.test(local))return
   e.respondWith(serve(e.request,u).catch(()=>new Response('暂时无法打开，请刷新重试。',{status:503,headers:{...common,'Content-Type':'text/plain;charset=utf-8'}})))
 })

@@ -1,5 +1,5 @@
 (()=>{
-  const version='c52e235fff446376'
+  const version='e8a72b921249fcf0'
   const scope=new URL('./',document.currentScript.src).pathname
   const keyName='reader-unlocked-'+version
   const worker=navigator.serviceWorker
@@ -36,10 +36,47 @@
     if(e.data?.type==='restore'&&saved())open(saved()).catch(clear)
   })
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+  // Only check the public reader version. No note paths, search terms or session
+  // information are included. Applying an update always takes an explicit click.
+  let checking=false,lastCheck=0,newVersion=''
+  async function checkUpdate(){
+    if(document.hidden||checking||newVersion||Date.now()-lastCheck<12000)return
+    checking=true
+    lastCheck=Date.now()
+    try{
+      const r=await fetch(scope+'access.js?release='+Math.floor(lastCheck/60000),{
+        cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
+      })
+      if(!r.ok)return
+      const fresh=(await r.text()).match(/const version='([a-f0-9]{16})'/)?.[1]
+      if(!fresh||fresh===version)return
+      newVersion=fresh
+      const banner=document.createElement('div')
+      banner.id='reader-release'
+      banner.setAttribute('role','status')
+      banner.style.cssText='position:fixed;z-index:999;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);box-shadow:0 6px 28px #15284930;color:white;background:#152849;display:flex;gap:12px;align-items:center;border-radius:13px;padding:8px 10px 8px 16px;max-width:95vw;white-space:nowrap;font:14px/1.5 system-ui'
+      banner.append('网页有新版本')
+      const act=document.createElement('button')
+      act.type='button';act.textContent='立即更新'
+      act.style.cssText='background:#e0ecff;color:#123a92;font:600 14px/1.5 system-ui;padding:8px 12px;border-radius:8px;border:0;cursor:pointer'
+      act.onclick=()=>{
+        if(document.querySelector('dialog[open]'))return
+        if(!confirm('确定更新网页？请先保存修改。更新后需要重新登录。'))return
+        clear()
+        location.replace(scope+'?reader-update='+fresh)
+      }
+      banner.append(act)
+      document.body.append(banner)
+    }catch{}finally{checking=false}
+  }
+  setInterval(checkUpdate,60000)
+  document.addEventListener('visibilitychange',checkUpdate)
+  window.addEventListener('focus',checkUpdate)
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-cloud-lock]')){e.preventDefault();logout()}},true)
   async function init(){
     const form=document.querySelector('#unlock')
     if(!form)return
+    if(new URL(location.href).searchParams.has('reader-update'))history.replaceState(null,'',scope)
     if(!saved())try{sessionStorage.removeItem('lab-editor-v1')}catch{}
     const input=document.querySelector('#password')
     const hint=document.querySelector('#alert')
