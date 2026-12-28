@@ -1,5 +1,5 @@
 (()=>{
-  const version='e8a72b921249fcf0'
+  const version='2a02b79ea7f59131'
   const scope=new URL('./',document.currentScript.src).pathname
   const keyName='reader-unlocked-'+version
   const worker=navigator.serviceWorker
@@ -10,8 +10,10 @@
   } catch {}
   const saved=()=>{try{if(+sessionStorage.getItem(keyName+'-until')>Date.now())return sessionStorage.getItem(keyName)}catch{}}
   function clear(){
+    window.dispatchEvent(new Event('lab-reading-locked'))
     try{sessionStorage.removeItem(keyName);sessionStorage.removeItem(keyName+'-until')}catch{}
     try{sessionStorage.removeItem('lab-editor-v1')}catch{}
+    try{sessionStorage.removeItem('lab-reading-snapshot-v1')}catch{}
   }
   async function open(value){
     const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(value),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
@@ -77,7 +79,7 @@
     const form=document.querySelector('#unlock')
     if(!form)return
     if(new URL(location.href).searchParams.has('reader-update'))history.replaceState(null,'',scope)
-    if(!saved())try{sessionStorage.removeItem('lab-editor-v1')}catch{}
+    if(!saved())clear()
     const input=document.querySelector('#password')
     const hint=document.querySelector('#alert')
     const submit=document.querySelector('#submit')
