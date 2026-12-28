@@ -1,5 +1,5 @@
 (()=>{
-  const version='9319189ee5888c7d'
+  const version='c52e235fff446376'
   const scope=new URL('./',document.currentScript.src).pathname
   const keyName='reader-unlocked-'+version
   const worker=navigator.serviceWorker
@@ -11,6 +11,7 @@
   const saved=()=>{try{if(+sessionStorage.getItem(keyName+'-until')>Date.now())return sessionStorage.getItem(keyName)}catch{}}
   function clear(){
     try{sessionStorage.removeItem(keyName);sessionStorage.removeItem(keyName+'-until')}catch{}
+    try{sessionStorage.removeItem('lab-editor-v1')}catch{}
   }
   async function open(value){
     const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(value),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
@@ -39,6 +40,7 @@
   async function init(){
     const form=document.querySelector('#unlock')
     if(!form)return
+    if(!saved())try{sessionStorage.removeItem('lab-editor-v1')}catch{}
     const input=document.querySelector('#password')
     const hint=document.querySelector('#alert')
     const submit=document.querySelector('#submit')

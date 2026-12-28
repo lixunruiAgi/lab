@@ -1,4 +1,4 @@
-const version='9319189ee5888c7d'
+const version='c52e235fff446376'
 const prefix=new URL(self.registration.scope).pathname
 const groups=new Map()
 async function chunk(entry){
