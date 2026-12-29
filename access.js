@@ -1,5 +1,5 @@
 (()=>{
-  const version='a3cf28c67381ad46'
+  const version='2cf5746bee0920a9'
   const scope=new URL('./',document.currentScript.src).pathname
   const keyName='reader-unlocked-'+version
   let worker
