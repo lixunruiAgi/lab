@@ -1,13 +1,18 @@
-const version='347ea587fed77c05'
+const version='3b1fd0ab3edc5dec'
 const prefix=new URL(self.registration.scope).pathname
 const groups=new Map()
 async function chunk(entry){
   if(!groups.has(entry.id)){
     if(groups.size>=10)groups.delete(groups.keys().next().value)
-    const download=fetch(prefix+'pack-'+entry.id+'.bin?v='+version).then(r=>{
+    const request=new AbortController()
+    const timeout=setTimeout(()=>request.abort(),40000)
+    const download=fetch(prefix+'pack-'+entry.id+'.bin?v='+version,{signal:request.signal}).then(r=>{
       if(!r.ok)throw Error('unavailable')
       return r.arrayBuffer()
-    }).catch(err=>{groups.delete(entry.id);throw err})
+    }).catch(err=>{
+      if(groups.get(entry.id)===download)groups.delete(entry.id)
+      throw err
+    }).finally(()=>clearTimeout(timeout))
     groups.set(entry.id,download)
   }
   const bytes=await groups.get(entry.id)
@@ -92,7 +97,12 @@ async function content(vault,path,entry){
     if(vault.cache.size>=2)vault.cache.delete(vault.cache.keys().next().value)
     vault.cache.set(path,task)
   }
-  try{return await task}catch(err){vault.cache.delete(path);throw err}
+  try{return await task}catch(err){
+    // A truncated pack can arrive with status 200. Do not keep serving it on retry.
+    if(vault.cache.get(path)===task)vault.cache.delete(path)
+    groups.delete(entry.id)
+    throw err
+  }
 }
 function locked(req){
   if(req.mode==='navigate')return fetch(prefix+'404.html?auth='+version,{cache:'no-store'})
