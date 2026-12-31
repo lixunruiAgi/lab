@@ -1,21 +1,59 @@
-const version='893b2dc1485e647e'
+const version='20001791a23aed1a'
 const prefix=new URL(self.registration.scope).pathname
 const groups=new Map()
+const parts=new Map()
+// Cache ciphertext only. Test range support once, even with concurrent images.
+let rangeOK, probe
+function keep(map,id,task,limit){
+  if(map.size>=limit)map.delete(map.keys().next().value)
+  map.set(id,task)
+  task.catch(()=>{if(map.get(id)===task)map.delete(id)})
+  return task
+}
+async function download(entry,partial){
+  const request=new AbortController()
+  const timeout=setTimeout(()=>request.abort(),40000)
+  const url=prefix+'pack-'+entry.id+'.bin?v='+version
+  const span=entry.start+'-'+(entry.start+entry.length-1)
+  try{
+    const res=await fetch(url,{signal:request.signal,headers:partial?{Range:'bytes='+span}:{}})
+    if(partial && res.status===206){
+      const expected='bytes '+span+'/'+entry.packSize
+      if(res.headers.get('content-range')!==expected)throw Error('range')
+      const bytes=await res.arrayBuffer()
+      if(bytes.byteLength!==entry.length)throw Error('truncated')
+      rangeOK=true
+      return new Uint8Array(bytes)
+    }
+    if(res.status!==200)throw Error('unavailable')
+    const bytes=await res.arrayBuffer()
+    if(!partial)return bytes
+    if(bytes.byteLength!==entry.packSize)throw Error('truncated')
+    rangeOK=false
+    keep(groups,entry.id,Promise.resolve(bytes),10)
+    return new Uint8Array(bytes,entry.start,entry.length)
+  }finally{clearTimeout(timeout)}
+}
 async function chunk(entry){
-  if(!groups.has(entry.id)){
-    if(groups.size>=10)groups.delete(groups.keys().next().value)
-    const request=new AbortController()
-    const timeout=setTimeout(()=>request.abort(),40000)
-    const download=fetch(prefix+'pack-'+entry.id+'.bin?v='+version,{signal:request.signal}).then(r=>{
-      if(!r.ok)throw Error('unavailable')
-      return r.arrayBuffer()
-    }).catch(err=>{
-      if(groups.get(entry.id)===download)groups.delete(entry.id)
-      throw err
-    }).finally(()=>clearTimeout(timeout))
-    groups.set(entry.id,download)
+  if(entry.packSize && probe)await probe
+  const id=entry.id
+  if(entry.packSize && rangeOK!==false && !groups.has(id)){
+    const key=id+':'+entry.start
+    if(parts.has(key))return parts.get(key)
+    const task=download(entry,true).catch(()=>{
+      // Some proxies reject or truncate byte ranges. Retry the original path.
+      rangeOK=false
+      return whole(entry)
+    })
+    if(rangeOK===undefined)probe=task.then(()=>{},()=>{}).finally(()=>{probe=null})
+    return keep(parts,key,task,20)
   }
-  const bytes=await groups.get(entry.id)
+  return whole(entry)
+}
+async function whole(entry){
+  const id=entry.id
+  const task=groups.get(id)||keep(groups,id,download(entry,false),10)
+  const bytes=await task
   return new Uint8Array(bytes,entry.start,entry.length)
 }
 let state=null, restoring, epoch=0
@@ -44,6 +82,8 @@ async function openVault(key,index){
 async function lock(){
   epoch++
   state=null
+  groups.clear()
+  parts.clear()
   const pages=await clients.matchAll({type:'window'})
   for(const c of pages)c.postMessage({type:'signed-out'})
 }
@@ -100,6 +140,7 @@ async function content(vault,path,entry){
   try{return await task}catch(err){
     // A truncated pack can arrive with status 200. Do not keep serving it on retry.
     if(vault.cache.get(path)===task)vault.cache.delete(path)
+    parts.delete(entry.id+':'+entry.start)
     groups.delete(entry.id)
     throw err
   }
@@ -144,7 +185,7 @@ self.addEventListener('fetch',e=>{
   if(u.origin!==self.location.origin||!u.pathname.startsWith(prefix))return
   const local=u.pathname.slice(prefix.length)
   if(e.request.mode==='navigate'&&!local&&u.searchParams.has('reader-update')){
-    e.respondWith((async()=>{state=null;epoch++;groups.clear();return fetch(e.request,{cache:'no-store'})})())
+    e.respondWith((async()=>{state=null;epoch++;groups.clear();parts.clear();return fetch(e.request,{cache:'no-store'})})())
     return
   }
   if(['access.js','reader-sw.js','library.bin','robots.txt'].includes(local)||/^pack-\d+\.bin$/.test(local))return
